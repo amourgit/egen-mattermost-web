@@ -6,6 +6,9 @@ import ReactDOMClient from 'react-dom/client';
 
 import App from 'components/app';
 
+import {startEgenIntegration} from 'egen/egen_integration';
+
+import {getHistory} from 'utils/browser_history';
 import {registerGlobalErrorHandlers} from 'utils/global_error_handler';
 import {setCSRFFromCookie} from 'utils/utils';
 
@@ -34,6 +37,9 @@ function preRenderSetup(onPreRenderSetupReady: () => void) {
 function renderReactRootComponent() {
     const container = document.getElementById('root')!;
     ReactDOMClient.createRoot(container).render(<App/>);
+
+    // Inside the EGEN Core's iframe this links the app to it (shared navigation); anywhere else it does nothing.
+    startEgenIntegration({history: getHistory()});
 }
 
 /**

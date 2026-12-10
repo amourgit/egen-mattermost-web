@@ -1,0 +1,17 @@
+{
+  "manifestVersion": 1,
+  "name": "@civitas/esm-chat-app",
+  "version": "@EGEN_APP_VERSION@",
+  "title": "Messagerie",
+  "url": "@EGEN_PUBLIC_URL@",
+  "route": "chat",
+  "technology": "react",
+  "navigation": { "mode": "history", "basePath": "/" },
+  "placement": { "rail": "left", "group": "Collaboration", "icon": "MessageSquare" },
+  "capabilities": { "navigation": {} },
+  "iframe": {
+    "sandbox": ["allow-downloads", "allow-forms", "allow-modals", "allow-popups", "allow-popups-to-escape-sandbox"],
+    "allow": ["clipboard-read", "clipboard-write", "fullscreen"]
+  },
+  "config": {}
+}

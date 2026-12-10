@@ -1,0 +1,35 @@
+# Build context of deploy/egen/Dockerfile: only what the images need.
+# The last matching line wins, so the re-inclusions below come after the broad exclusions.
+**/.git
+**/.github
+**/node_modules
+**/.DS_Store
+.claude
+.cursor
+.gitpod.yml
+e2e-tests
+docs
+tools
+api
+# Build output and local state
+webapp/**/dist
+webapp/**/.parcel-cache
+webapp/**/.eslintcache
+webapp/**/*.tsbuildinfo
+server/bin
+server/dist
+server/data
+server/logs
+server/config/config.json
+server/*.test
+# Local secrets and certificate material never enter an image
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+# deploy/ is excluded wholesale; the Dockerfile needs only these (deploy-dockerignore check: deploy/egen/check-dockerignore.mjs)
+deploy/
+!deploy/egen/edge
+!deploy/egen/Dockerfile

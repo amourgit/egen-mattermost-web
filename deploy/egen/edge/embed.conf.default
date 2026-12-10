@@ -1,0 +1,2 @@
+# Replaced at container start by 40-egen-embed.sh when EGEN_FRAME_ANCESTORS is set. Empty by default:
+# Mattermost then answers with its own anti-framing header (X-Frame-Options: SAMEORIGIN).
