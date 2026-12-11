@@ -24,6 +24,18 @@ Open `http://localhost:8065` and create the first account. Build one image: from
 Versions follow the tree: Node 24.11.1 (`webapp` engines) and Go 1.27.4 (`server/go.mod`) are `ARG`s at the top of the
 Dockerfile. When either changes upstream, change it there.
 
+### Slow or unstable network
+
+The build downloads a lot (Node packages, Go modules, base images). A reset (`npm error network`, `ECONNRESET`) no
+longer ends it: `npm ci`, the Go build and `apt-get` retry, and the npm and Go caches are BuildKit cache mounts, so
+each attempt resumes where the last stopped. If it still gives up, run the same command again: the progress is kept.
+Build the heavy stage alone first if you prefer, then the rest:
+
+```bash
+docker build -f deploy/egen/Dockerfile --target webapp -t egen-mattermost-webapp-cache .   # from the repo root
+docker compose up -d --build                                                              # from deploy/egen
+```
+
 ## Embedding in the EGEN Core (iframe)
 
 Off by default: with both variables empty, Mattermost keeps refusing to be framed.

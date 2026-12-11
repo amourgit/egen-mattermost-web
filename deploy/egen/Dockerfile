@@ -15,12 +15,21 @@ ARG NGINX_VERSION=1.31-alpine
 
 # ---------------------------------------------------------------- web app
 FROM node:${NODE_VERSION}-bookworm-slim AS webapp
+# Slow or unstable networks: more patience and more retries per package, fewer parallel connections.
+ENV NPM_CONFIG_FETCH_RETRIES=6 \
+    NPM_CONFIG_FETCH_RETRY_FACTOR=3 \
+    NPM_CONFIG_FETCH_RETRY_MINTIMEOUT=15000 \
+    NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=180000 \
+    NPM_CONFIG_FETCH_TIMEOUT=900000 \
+    NPM_CONFIG_MAXSOCKETS=6
+COPY --chmod=755 deploy/egen/retry.sh /usr/local/bin/retry
 WORKDIR /src
 COPY i18n ./i18n
 COPY webapp ./webapp
 WORKDIR /src/webapp
 # `npm ci` runs the postinstall (patch-package + the platform packages build).
-RUN --mount=type=cache,id=egen-mm-npm,target=/root/.npm npm ci --no-audit --no-fund
+# The cache mount keeps every downloaded package, so a retried `npm ci` only fetches what is still missing.
+RUN --mount=type=cache,id=egen-mm-npm,target=/root/.npm retry 5 npm ci --prefer-offline --no-audit --no-fund
 RUN npm run build
 
 # ---------------------------------------------------------------- server
@@ -29,6 +38,7 @@ ARG TARGETARCH
 ARG BUILD_NUMBER=dev
 ARG BUILD_DATE
 ARG BUILD_HASH=unknown
+COPY --chmod=755 deploy/egen/retry.sh /usr/local/bin/retry
 WORKDIR /src
 COPY server ./server
 COPY NOTICE.txt LICENSE.txt README.md ./
@@ -36,7 +46,7 @@ WORKDIR /src/server
 # BUILD_ENTERPRISE=false: never compile ../../enterprise even if it exists; this is the AGPL build.
 RUN --mount=type=cache,id=egen-mm-gomod,target=/go/pkg/mod \
     --mount=type=cache,id=egen-mm-gobuild,target=/root/.cache/go-build \
-    make BUILD_ENTERPRISE=false BUILD_NUMBER="${BUILD_NUMBER}" BUILD_DATE="${BUILD_DATE}" BUILD_HASH="${BUILD_HASH}" \
+    retry 4 make BUILD_ENTERPRISE=false BUILD_NUMBER="${BUILD_NUMBER}" BUILD_DATE="${BUILD_DATE}" BUILD_HASH="${BUILD_HASH}" \
       "build-linux-${TARGETARCH}" \
  && mkdir -p /out/bin \
  && install -m 0755 "$(find bin -type f -name mattermost | head -n1)" /out/bin/mattermost \
@@ -63,8 +73,8 @@ RUN --mount=type=cache,id=egen-mm-gomod,target=/go/pkg/mod \
 FROM debian:bookworm-slim AS server
 ARG UID=2000
 # ca-certificates, tzdata and mailcap are what Mattermost needs at runtime; curl serves the healthcheck only.
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates tzdata mailcap curl \
+RUN apt-get -o Acquire::Retries=5 update \
+ && apt-get -o Acquire::Retries=5 install -y --no-install-recommends ca-certificates tzdata mailcap curl \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid ${UID} --no-create-home --home-dir /mattermost --shell /usr/sbin/nologin mattermost \
  && mkdir -p /mattermost/data /mattermost/plugins /mattermost/client/plugins /mattermost/logs

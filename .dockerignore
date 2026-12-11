@@ -33,3 +33,4 @@ server/*.test
 deploy/
 !deploy/egen/edge
 !deploy/egen/Dockerfile
+!deploy/egen/retry.sh
