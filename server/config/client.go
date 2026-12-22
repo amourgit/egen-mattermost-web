@@ -462,6 +462,14 @@ func GenerateLimitedClientConfig(c *model.Config, telemetryID string, license *m
 		}
 	}
 
+	// EGEN: OpenID Connect is our own relying-party implementation
+	// (channels/app/oauthproviders/openid), so its settings are exposed to the
+	// client without requiring a licence feature flag.
+	props["EnableSignUpWithOpenId"] = strconv.FormatBool(*c.OpenIdSettings.Enable)
+	props["OpenIdButtonColor"] = *c.OpenIdSettings.ButtonColor
+	props["OpenIdButtonText"] = *c.OpenIdSettings.ButtonText
+	props["EnableOIDCPasswordGrant"] = strconv.FormatBool(*c.OpenIdSettings.Enable && *c.OpenIdSettings.PasswordGrantEnabled)
+
 	// The desktop app reads this before login to collect session attributes for the login request.
 	props["FeatureFlagSessionAttributes"] = strconv.FormatBool(c.FeatureFlags.SessionAttributes)
 

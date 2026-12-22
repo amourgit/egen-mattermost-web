@@ -17,11 +17,12 @@ TEMPLATE="${EGEN_CONFIG_TEMPLATE:-/usr/share/egen/egen-config.json.template}"
 
 log() { echo "egen-embed: $*"; }
 
-# https, or http on localhost; no credentials, no path: an origin and nothing else.
+# https, http on localhost, or http on the egen.com LAN domain; no credentials, no path: an origin and nothing else.
 is_origin() {
   case "$1" in
     https://*) ;;
     http://localhost|http://localhost:*|http://127.0.0.1|http://127.0.0.1:*|'http://[::1]'|'http://[::1]:'*) ;;
+    http://egen.com|http://egen.com:*|http://*.egen.com|http://*.egen.com:*) ;;
     *) return 1 ;;
   esac
   printf '%s' "$1" | grep -Eq '^https?://(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+)(:[0-9]+)?$'

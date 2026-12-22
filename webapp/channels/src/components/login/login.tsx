@@ -22,7 +22,7 @@ import {getCurrentUser} from 'mattermost-redux/selectors/entities/users';
 
 import {redirectUserToDefaultTeam} from 'actions/global_actions';
 import {addUserToTeamFromInvite} from 'actions/team_actions';
-import {login, getUserLoginType} from 'actions/views/login';
+import {login, loginWithOIDC, getUserLoginType} from 'actions/views/login';
 import LocalStorageStore from 'stores/local_storage_store';
 
 import AlertBanner from 'components/alert_banner';
@@ -104,6 +104,7 @@ const Login = ({onCustomizeHeader}: LoginProps) => {
         ExperimentalPrimaryTeam,
         ForgotPasswordLink,
         PasswordEnableForgotLink,
+        EnableOIDCPasswordGrant,
     } = useSelector(getConfig);
     const {IsLicensed, GuestAccounts} = useSelector(getLicense);
     const initializing = useSelector((state: GlobalState) => state.requests.users.logout.status === RequestStatus.SUCCESS || !state.storage.initialized);
@@ -143,6 +144,7 @@ const Login = ({onCustomizeHeader}: LoginProps) => {
     const enableSignUpWithGoogle = EnableSignUpWithGoogle === 'true';
     const enableSignUpWithOffice365 = EnableSignUpWithOffice365 === 'true';
     const enableSignUpWithOpenId = EnableSignUpWithOpenId === 'true';
+    const enableOIDCPasswordGrant = EnableOIDCPasswordGrant === 'true';
     const isLicensed = IsLicensed === 'true';
     const ldapEnabled = isLicensed && enableLdap;
     const enableSignUpWithSaml = isLicensed && enableSaml;
@@ -672,7 +674,35 @@ const Login = ({onCustomizeHeader}: LoginProps) => {
     const submit = async ({loginId, password, token}: SubmitOptions) => {
         setIsWaiting(true);
 
-        const {error: loginError} = await dispatch(login(loginId, password, token));
+        let {error: loginError} = await dispatch(login(loginId, password, token));
+
+        // EGEN: when the local password check fails with a credential error,
+        // the identity may live in the OpenID Connect provider (Keycloak).
+        // Retry through its direct access grant; when the grant is disabled
+        // (e.g. MFA enforced by the provider) fall back to the SSO redirect.
+        const credentialErrorIds = [
+            'api.user.login.invalid_credentials_sso',
+            'store.sql_user.get_for_login.app_error',
+            'api.user.check_user_password.invalid.app_error',
+            'api.user.login.invalid_credentials_email_username',
+            'api.user.login.invalid_credentials_username',
+            'api.user.login.invalid_credentials_email',
+            'ent.ldap.do_login.user_not_registered.app_error',
+            'ent.ldap.do_login.invalid_password.app_error',
+        ];
+        if (loginError && credentialErrorIds.includes(loginError.server_error_id) && enableSignUpWithOpenId) {
+            if (!enableOIDCPasswordGrant) {
+                window.location.assign(`${Client4.getOAuthRoute()}/openid/login${search}`);
+                return;
+            }
+
+            const oidcResult = await dispatch(loginWithOIDC(loginId, password));
+            if (!oidcResult.error) {
+                await postSubmit();
+                return;
+            }
+            loginError = oidcResult.error;
+        }
 
         if (loginError && loginError.server_error_id && loginError.server_error_id.length !== 0) {
             if (loginError.server_error_id === 'api.user.login.not_verified.app_error') {

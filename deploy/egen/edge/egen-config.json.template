@@ -1,5 +1,5 @@
 {
-  "manifestVersion": 1,
+  "manifestVersion": 2,
   "name": "@civitas/esm-chat-app",
   "version": "@EGEN_APP_VERSION@",
   "title": "Messagerie",
@@ -10,8 +10,9 @@
   "placement": { "rail": "left", "group": "Collaboration", "icon": "MessageSquare" },
   "capabilities": { "navigation": {} },
   "iframe": {
-    "sandbox": ["allow-downloads", "allow-forms", "allow-modals", "allow-popups", "allow-popups-to-escape-sandbox"],
+    "sandbox": ["allow-scripts", "allow-same-origin", "allow-downloads", "allow-forms", "allow-modals", "allow-popups", "allow-popups-to-escape-sandbox"],
     "allow": ["clipboard-read", "clipboard-write", "fullscreen"]
   },
-  "config": {}
+  "config": {},
+  "auth": { "silentSso": "/oauth/openid/login?prompt=none" }
 }

@@ -1429,6 +1429,11 @@ type SSOSettings struct {
 	// provider releases claims it only sends for those scopes. Applied to OpenID
 	// Connect only.
 	AdditionalScopes *string `access:"authentication_openid"` // telemetry: none
+	// PasswordGrantEnabled lets the login form authenticate users through the
+	// provider's direct access grant (password grant) instead of the redirect
+	// flow. Must be disabled when the provider enforces MFA, which the password
+	// grant cannot satisfy. Applied to OpenID Connect only.
+	PasswordGrantEnabled *bool `access:"authentication_openid"` // telemetry: none
 }
 
 func (s *SSOSettings) setDefaults(scope, authEndpoint, tokenEndpoint, userAPIEndpoint, buttonColor string) {
@@ -1479,6 +1484,10 @@ func (s *SSOSettings) setDefaults(scope, authEndpoint, tokenEndpoint, userAPIEnd
 
 	if s.AdditionalScopes == nil {
 		s.AdditionalScopes = new("")
+	}
+
+	if s.PasswordGrantEnabled == nil {
+		s.PasswordGrantEnabled = new(true)
 	}
 }
 

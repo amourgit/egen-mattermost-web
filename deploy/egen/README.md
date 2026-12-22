@@ -58,11 +58,45 @@ In the Core's `external-apps.json` (`embed` array), approve the app (see the ent
 **Cookies.** Inside an iframe a cross-site cookie is dropped by browsers. Put Mattermost and the Core on the same
 registrable domain (`chat.example.org` and `core.example.org`) and the session cookie keeps working. On unrelated
 domains the server's embedded mode (cookie `MMEMBED=1`, `SameSite=None; Secure`) is the fallback and needs https.
-**SSO** inside the frame is another limit: identity providers usually refuse to be framed, so prefer password login or
-a same-site provider, or let the user sign in once in a normal tab.
+**SSO** inside the frame: with `EGEN_OIDC_PASSWORD_GRANT=true` the login form authenticates against Keycloak without
+any top-level redirect, so sign-in works inside the iframe. When the password grant is disabled (e.g. MFA enforced
+in Keycloak), the form falls back to the interactive SSO redirect, which navigates the iframe itself to the identity
+provider — that works only if the provider does not send `X-Frame-Options` (Keycloak does not by default).
 
 **Calls / camera / microphone** are not granted. If you adopt the Calls plugin, add `microphone`, `camera` and
 `display-capture` to the iframe `allow` list, both in `egen-config.json.template` and in the Core's grants.
+
+## Identity: Keycloak OIDC (EGEN)
+
+Mattermost delegates sign-in to Keycloak (realm `egen`), which itself
+federates OpenLDAP (`dc=civitas,dc=ga`). Mattermost never talks to LDAP:
+`server/channels/app/oauthproviders/openid` is a generic OIDC relying party
+(discovery document or explicit endpoints, `sub` as the stable `AuthData`,
+JIT account creation on first login).
+
+| Variable | Role |
+| --- | --- |
+| `EGEN_OIDC_ENABLE` | `true` turns the OpenID Connect button on. |
+| `EGEN_OIDC_KEYCLOAK_URL` | Keycloak public base URL (no realm), e.g. `http://auth.egen.com/authentification`. The three OIDC endpoints are derived from it. |
+| `EGEN_OIDC_REALM` | Keycloak realm name (`egen`). |
+| `EGEN_OIDC_CLIENT_ID` | OIDC client id in Keycloak (`mattermost`). |
+| `EGEN_OIDC_CLIENT_SECRET` | Secret of that client. |
+| `EGEN_OIDC_PASSWORD_GRANT` | `true` lets the login form authenticate through Keycloak's direct access grant (`POST /api/v4/users/login/oidc`, no browser redirect — also what makes SSO work inside the EGEN iframe). Set `false` when MFA is enforced in Keycloak: the form then falls back to the interactive SSO redirect. |
+| `EGEN_OIDC_FORGOT_PASSWORD_URL` | Target of the "Forgot your password?" link. Passwords live in Keycloak, so the reset is delegated to it: use the realm's authorize URL (`…/protocol/openid-connect/auth?client_id=…&redirect_uri=<EGEN_PUBLIC_URL>/signup/openid/complete&response_type=code&scope=openid&prompt=login`). The Keycloak login page then offers its own reset flow. |
+| `EGEN_OIDC_ALLOWED_INTERNAL` | SSRF allowlist for the server-side token/userinfo calls (`ServiceSettings.AllowedUntrustedInternalConnections`). Must contain the host(s) `EGEN_OIDC_KEYCLOAK_URL` resolves to. |
+| `EGEN_OIDC_BUTTON_TEXT` / `EGEN_OIDC_BUTTON_COLOR` | Login button label and colour. |
+
+Keycloak side (already provisioned): confidential client `mattermost` with
+`directAccessGrantsEnabled`, redirect
+`<EGEN_PUBLIC_URL>/signup/openid/complete`, LDAP user federation on
+`ou=users,dc=civitas,dc=ga` in mode **`WRITABLE`** (required so Keycloak can
+write passwords back to OpenLDAP on self-service reset) with `uid` → username,
+`mail`, `givenName`, `sn` mappers and import on first login. PKCE must stay
+**off** for this client: the web flow does not send `code_challenge`.
+
+Password reset: realm `egen` has `resetPasswordAllowed` enabled and SMTP pointed
+at the local `egen-mailpit` container (UI on `127.0.0.1:8026`). Mattermost's own
+`/password/reset*` endpoints already refuse `auth_service=openid` accounts.
 
 ## Keeping up with upstream
 

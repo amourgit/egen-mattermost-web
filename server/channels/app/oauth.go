@@ -1045,6 +1045,12 @@ func (a *App) GetAuthorizationCode(rctx request.CTX, w http.ResponseWriter, r *h
 		authURL += "&login_hint=" + utils.URLEncode(loginHint)
 	}
 
+	// prompt=none : tentative de SSO silencieux (iframe cachée côté client).
+	// Seule la valeur "none" est relayée — tout autre prompt reste interdit.
+	if r.URL.Query().Get("prompt") == "none" {
+		authURL += "&prompt=none"
+	}
+
 	return authURL, nil
 }
 

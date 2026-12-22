@@ -64,6 +64,12 @@ export function login(loginId: string, password: string, mfaToken = ''): ActionF
     };
 }
 
+export function loginWithOIDC(loginId: string, password: string): ActionFuncAsync {
+    return async (dispatch) => {
+        return performLogin(dispatch, () => Client4.loginWithOidc(loginId, password));
+    };
+}
+
 export function loginWithDesktopToken(token: string): ActionFuncAsync {
     return async (dispatch) => {
         return performLogin(dispatch, () => Client4.loginWithDesktopToken(token));

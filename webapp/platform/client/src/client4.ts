@@ -898,6 +898,24 @@ export default class Client4 {
         );
     };
 
+    loginWithOidc = (loginId: string, password: string) => {
+        const body: any = {
+            login_id: loginId,
+            password,
+            device_id: '',
+        };
+
+        return this.doFetchWithResponse<UserProfile>(
+            `${this.getUsersRoute()}/login/oidc`,
+            {method: 'post', body: JSON.stringify(body)},
+        ).then(({data: profile, headers}) => {
+            if (headers.has('Token')) {
+                this.setToken(headers.get('Token')!);
+            }
+            return profile;
+        });
+    };
+
     loginWithMagicLink = (token: string) => {
         const body = {
             token,

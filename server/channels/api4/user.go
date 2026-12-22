@@ -69,6 +69,7 @@ func (api *API) InitUser() {
 	api.BaseRoutes.User.Handle("/mfa/generate", api.APISessionRequiredMfa(generateMfaSecret)).Methods(http.MethodPost)
 
 	api.BaseRoutes.Users.Handle("/login", api.RateLimitedHandler(api.APIHandler(login), model.RateLimitSettings{PerSec: new(5), MaxBurst: new(10)})).Methods(http.MethodPost)
+	api.BaseRoutes.Users.Handle("/login/oidc", api.RateLimitedHandler(api.APIHandler(loginOIDC), model.RateLimitSettings{PerSec: new(5), MaxBurst: new(10)})).Methods(http.MethodPost)
 	api.BaseRoutes.Users.Handle("/login/sso/code-exchange", api.APIHandler(loginSSOCodeExchange)).Methods(http.MethodPost)
 	api.BaseRoutes.Users.Handle("/login/desktop_token", api.RateLimitedHandler(api.APIHandler(loginWithDesktopToken), model.RateLimitSettings{PerSec: new(2), MaxBurst: new(1)})).Methods(http.MethodPost)
 	api.BaseRoutes.Users.Handle("/login/switch", api.APIHandler(switchAccountType)).Methods(http.MethodPost)
@@ -2256,6 +2257,84 @@ func login(c *Context, w http.ResponseWriter, r *http.Request) {
 
 	if user.IsRemote() {
 		c.Err = model.NewAppError("login", "api.user.login.remote_users.login.error", nil, "", http.StatusUnauthorized)
+		return
+	}
+
+	c.LogAuditWithUserId(user.Id, "authenticated")
+
+	isMobileDevice := utils.IsMobileRequest(r)
+	session, err := c.App.DoLogin(c.AppContext, w, r, user, model.LoginOptions{
+		DeviceId:     deviceId,
+		VoIPDeviceId: voIPDeviceId,
+		IsMobile:     isMobileDevice,
+	})
+	if err != nil {
+		c.Err = err
+		return
+	}
+	c.AppContext = c.AppContext.WithSession(session)
+
+	c.LogAuditWithUserId(user.Id, "success")
+
+	if r.Header.Get(model.HeaderRequestedWith) == model.HeaderRequestedWithXML {
+		c.App.AttachSessionCookies(c.AppContext, w, r)
+	}
+
+	userTermsOfService, err := c.App.GetUserTermsOfService(user.Id)
+	if err != nil && err.StatusCode != http.StatusNotFound {
+		c.Err = err
+		return
+	}
+
+	if userTermsOfService != nil {
+		user.TermsOfServiceId = userTermsOfService.TermsOfServiceId
+		user.TermsOfServiceCreateAt = userTermsOfService.CreateAt
+	}
+
+	user.Sanitize(map[string]bool{})
+
+	auditRec.Success()
+	if err := json.NewEncoder(w).Encode(user); err != nil {
+		c.Logger.Warn("Error while writing response", mlog.Err(err))
+	}
+}
+
+// loginOIDC authenticates a user through the configured OpenID Connect
+// provider's direct access grant (resource owner password credentials) instead
+// of the local password store, then creates a regular Mattermost session.
+func loginOIDC(c *Context, w http.ResponseWriter, r *http.Request) {
+	props := model.MapFromJSON(r.Body)
+	loginId := props["login_id"]
+	password := props["password"]
+	deviceId := props["device_id"]
+	voIPDeviceId := props["voip_device_id"]
+
+	auditRec := c.MakeAuditRecord(model.AuditEventLogin, model.AuditStatusFail)
+	defer c.LogAuditRec(auditRec)
+	model.AddEventParameterToAuditRec(auditRec, "device_id", model.RedactDeviceId(deviceId))
+	model.AddEventParameterToAuditRec(auditRec, "voip_device_id", model.RedactDeviceId(voIPDeviceId))
+	model.AddEventParameterToAuditRec(auditRec, "login_id", loginId)
+
+	if !*c.App.Config().OpenIdSettings.Enable || !*c.App.Config().OpenIdSettings.PasswordGrantEnabled {
+		c.Err = model.NewAppError("loginOIDC", "api.user.login.oidc.disabled.app_error", nil, "", http.StatusNotFound)
+		return
+	}
+
+	if loginId == "" || password == "" {
+		c.Err = model.NewAppError("loginOIDC", "api.user.login.blank_pwd.app_error", nil, "", http.StatusUnauthorized)
+		return
+	}
+
+	user, _, err := c.App.AuthenticateUserWithOIDCPassword(c.AppContext, loginId, password)
+	if err != nil {
+		c.LogAuditWithUserId("", "failure - login_id="+loginId)
+		c.Err = err
+		return
+	}
+	auditRec.AddEventResultState(user)
+
+	if user.IsRemote() {
+		c.Err = model.NewAppError("loginOIDC", "api.user.login.remote_users.login.error", nil, "", http.StatusUnauthorized)
 		return
 	}
 

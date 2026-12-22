@@ -46,6 +46,7 @@ WORKDIR /src/server
 # BUILD_ENTERPRISE=false: never compile ../../enterprise even if it exists; this is the AGPL build.
 RUN --mount=type=cache,id=egen-mm-gomod,target=/go/pkg/mod \
     --mount=type=cache,id=egen-mm-gobuild,target=/root/.cache/go-build \
+    mkdir -p bin && \
     retry 4 make BUILD_ENTERPRISE=false BUILD_NUMBER="${BUILD_NUMBER}" BUILD_DATE="${BUILD_DATE}" BUILD_HASH="${BUILD_HASH}" \
       "build-linux-${TARGETARCH}" \
  && mkdir -p /out/bin \

@@ -106,6 +106,7 @@ export type ClientConfig = {
     EnableSignUpWithGoogle: string;
     EnableSignUpWithOffice365: string;
     EnableSignUpWithOpenId: string;
+    EnableOIDCPasswordGrant: string;
     EnableSVGs: string;
     EnableTesting: string;
     EnableThemeSelection: string;

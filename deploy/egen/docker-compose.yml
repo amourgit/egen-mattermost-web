@@ -48,6 +48,29 @@ services:
       MM_SERVICESETTINGS_FRAMEANCESTORS: ${EGEN_FRAME_ANCESTORS:-}
       # The edge is the only client: it sets X-Real-IP from the socket, never from the request.
       MM_SERVICESETTINGS_TRUSTEDPROXYIPHEADER: X-Real-IP
+      # Keycloak lives on the LAN (auth.egen.com -> 192.168.1.77): allow the
+      # server-side OIDC token/userinfo calls past the SSRF guard.
+      MM_SERVICESETTINGS_ALLOWEDUNTRUSTEDINTERNALCONNECTIONS: ${EGEN_OIDC_ALLOWED_INTERNAL:-auth.egen.com,192.168.1.77}
+      # EGEN identity: OpenID Connect relying party against Keycloak. Every
+      # URL is derived from EGEN_OIDC_KEYCLOAK_URL + EGEN_OIDC_REALM so moving
+      # Keycloak only means editing the .env.
+      MM_OPENIDSETTINGS_ENABLE: ${EGEN_OIDC_ENABLE:-false}
+      MM_OPENIDSETTINGS_ID: ${EGEN_OIDC_CLIENT_ID:-mattermost}
+      MM_OPENIDSETTINGS_SECRET: ${EGEN_OIDC_CLIENT_SECRET:-}
+      MM_OPENIDSETTINGS_SCOPE: "openid profile email"
+      MM_OPENIDSETTINGS_AUTHENDPOINT: ${EGEN_OIDC_KEYCLOAK_URL:-http://auth.egen.com/authentification}/realms/${EGEN_OIDC_REALM:-egen}/protocol/openid-connect/auth
+      MM_OPENIDSETTINGS_TOKENENDPOINT: ${EGEN_OIDC_KEYCLOAK_URL:-http://auth.egen.com/authentification}/realms/${EGEN_OIDC_REALM:-egen}/protocol/openid-connect/token
+      MM_OPENIDSETTINGS_USERAPIENDPOINT: ${EGEN_OIDC_KEYCLOAK_URL:-http://auth.egen.com/authentification}/realms/${EGEN_OIDC_REALM:-egen}/protocol/openid-connect/userinfo
+      # Lets the login form authenticate through Keycloak's direct access
+      # grant (password grant). Set false when MFA is enforced in Keycloak:
+      # the form then falls back to the interactive SSO redirect.
+      MM_OPENIDSETTINGS_PASSWORDGRANTENABLED: ${EGEN_OIDC_PASSWORD_GRANT:-true}
+      MM_OPENIDSETTINGS_BUTTONTEXT: ${EGEN_OIDC_BUTTON_TEXT:-Sign in with EGEN}
+      MM_OPENIDSETTINGS_BUTTONCOLOR: ${EGEN_OIDC_BUTTON_COLOR:-#5C4EE5}
+      # "Forgot your password?" is handled by Keycloak (single account
+      # management): the link opens the Keycloak login page, whose own
+      # "Forgot Password?" link runs the realm reset flow by email.
+      MM_SUPPORTSETTINGS_FORGOTPASSWORDLINK: ${EGEN_OIDC_FORGOT_PASSWORD_URL:-}
     volumes:
       - mm-config:/mattermost/config
       - mm-data:/mattermost/data
@@ -69,8 +92,23 @@ services:
       EGEN_PUBLIC_URL: ${EGEN_PUBLIC_URL:-}
       EGEN_APP_VERSION: ${EGEN_APP_VERSION:-1.0.0}
     ports:
-      - '${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8065}:80'
+      - '${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8085}:80'
     cap_add: [CHOWN, SETGID, SETUID, NET_BIND_SERVICE]
+    networks:
+      - default
+      - gateway-network
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=gateway-network'
+      - 'traefik.http.routers.mattermost.rule=Host(`chat.egen.com`)'
+      - 'traefik.http.routers.mattermost.entrypoints=web'
+      - 'traefik.http.routers.mattermost.service=mattermost'
+      - 'traefik.http.services.mattermost.loadbalancer.server.port=80'
+
+networks:
+  gateway-network:
+    external: true
+    name: gateway-network
 
 volumes:
   db-data:
