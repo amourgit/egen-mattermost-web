@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>SSO</title>
+<script>
+// Déconnexion front-channel (appelée par Keycloak). XHR SYNCHRONE volontaire : l'événement `load` de cette page,
+// qu'attend Keycloak avant de poursuivre, ne survient qu'une fois la session fermée.
+(function () {
+  var x = new XMLHttpRequest();
+  var m = document.cookie.match(/(?:^|; )MMCSRF=([^;]*)/);
+  x.open('POST', '/api/v4/users/logout', false);
+  x.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+  if (m) x.setRequestHeader('X-CSRF-Token', m[1]);
+  x.send();
+})();
+</script>

@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>SSO</title>
+<script>
+// Entrée SSO EGEN : session valide -> page demandée ; sinon OIDC prompt=none. Une seule chaîne, aucun rechargement.
+(function () {
+  var t = new URLSearchParams(location.search).get('egen_return');
+  var u = new URL(t && t.charAt(0) === '/' ? t : '/', location.origin);
+  var back = u.origin === location.origin ? u.pathname + u.search + u.hash : '/';
+  function go(to) { location.replace(to); }
+  fetch('/api/v4/users/me', { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+    .then(function (r) { if (r.ok) go(back); else signIn(); })
+    .catch(signIn);
+  function signIn() {
+    go('/oauth/openid/login?prompt=none&redirect_to=' + encodeURIComponent(back));
+  }
+})();
+</script>
