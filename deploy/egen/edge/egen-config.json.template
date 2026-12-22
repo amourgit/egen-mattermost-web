@@ -14,5 +14,5 @@
     "allow": ["clipboard-read", "clipboard-write", "fullscreen"]
   },
   "config": {},
-  "auth": { "silentSso": "/oauth/openid/login?prompt=none" }
+  "auth": { "silentSso": "/egen-sso.html" }
 }

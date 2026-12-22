@@ -64,7 +64,7 @@ services:
       # Lets the login form authenticate through Keycloak's direct access
       # grant (password grant). Set false when MFA is enforced in Keycloak:
       # the form then falls back to the interactive SSO redirect.
-      MM_OPENIDSETTINGS_PASSWORDGRANTENABLED: ${EGEN_OIDC_PASSWORD_GRANT:-true}
+      MM_OPENIDSETTINGS_PASSWORDGRANTENABLED: ${EGEN_OIDC_PASSWORD_GRANT:-false}
       MM_OPENIDSETTINGS_BUTTONTEXT: ${EGEN_OIDC_BUTTON_TEXT:-Sign in with EGEN}
       MM_OPENIDSETTINGS_BUTTONCOLOR: ${EGEN_OIDC_BUTTON_COLOR:-#5C4EE5}
       # "Forgot your password?" is handled by Keycloak (single account
