@@ -100,6 +100,11 @@ FROM nginx:${NGINX_VERSION} AS edge
 COPY deploy/egen/edge/nginx.conf /etc/nginx/conf.d/default.conf
 COPY deploy/egen/edge/embed.conf.default /etc/nginx/snippets/egen-embed.conf
 COPY deploy/egen/edge/sso/ /usr/share/nginx/egen-sso/
+COPY --chmod=755 deploy/egen/edge/egen-guard.sh /docker-entrypoint.d/45-egen-guard.sh
+ENV EGEN_CORE_ROUTE=chat \
+    EGEN_GUARD_DEFAULT_EXCLUDE="/oauth/ /plugins/ /signup/openid" \
+    EGEN_GUARD_OUT=/usr/share/nginx/egen-sso/egen-guard.js
+RUN /docker-entrypoint.d/45-egen-guard.sh
 COPY deploy/egen/edge/egen-config.json.template /usr/share/egen/egen-config.json.template
 COPY --chmod=755 deploy/egen/edge/40-egen-embed.sh /docker-entrypoint.d/40-egen-embed.sh
 RUN mkdir -p /usr/share/nginx/egen
